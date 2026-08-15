@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+tmp/
+*.log
+outputs/
+narrative_novels/
+narrative_novels_uploaded/
+narrative_novels_zh/
+.idea/
+.tmp-tests/
+game_design/designer_checkpoints/
+narrative_nlp/batch_results_*/
+narrative_nlp/*_baseline/

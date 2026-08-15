@@ -1,0 +1,12 @@
+{
+  "condition": "nlp_agent",
+  "novel_path": "narrative_novels_zh/01_狂人日记_鲁迅.txt",
+  "questionnaire_path": "game_design/questionnaires/mssmhs.json",
+  "nlp_index_path": "narrative_nlp/batch_results_zh_v5/01_狂人日记_鲁迅.json",
+  "output_dir": "outputs/kuangren_nlp_agent",
+  "database_path": null,
+  "build_tree": true,
+  "protagonist_id": null,
+  "tree": {"initial_depth": 1, "branch_factor": 3, "beam_width": 4},
+  "nlp_only": {"minimum_score": 0.08, "opportunities_per_factor": 8}
+}
