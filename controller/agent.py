@@ -41,7 +41,8 @@ class ControllerAgent:
         self.progress_callback = progress_callback
         self.prompt = PromptRepository(config.PROMPT_DIR).load("controller")
         self.semantic_auditor = SemanticAffordanceAuditor(
-            self.gateway, PromptRepository(config.PROMPT_DIR).load("semantic_auditor")
+            self.gateway, PromptRepository(config.PROMPT_DIR).load("semantic_auditor"),
+            experience_path=config.DESIGN_DIR / "semantic_audit_experience_candidates.json",
         )
 
     @staticmethod

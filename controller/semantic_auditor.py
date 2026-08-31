@@ -2,6 +2,10 @@ from __future__ import annotations
 
 from typing import Any
 import re
+import json
+import hashlib
+from pathlib import Path
+import time
 
 from backend.model_gateway import ModelGateway
 
@@ -33,9 +37,61 @@ class SemanticAffordanceAuditor:
         "impossible": 100,
     }
 
-    def __init__(self, gateway: ModelGateway, prompt: str) -> None:
+    def __init__(self, gateway: ModelGateway, prompt: str, experience_path: Path | None = None) -> None:
         self.gateway = gateway
         self.prompt = prompt
+        self.experience_path = experience_path
+        self._experiences: list[dict[str, Any]] = self._load_experiences()
+
+    def _load_experiences(self) -> list[dict[str, Any]]:
+        if not self.experience_path or not self.experience_path.exists():
+            return []
+        try:
+            value = json.loads(self.experience_path.read_text(encoding="utf-8"))
+            return value.get("experiences", []) if isinstance(value, dict) else []
+        except (OSError, json.JSONDecodeError):
+            return []
+
+    @staticmethod
+    def _fingerprint(value: Any) -> str:
+        return hashlib.sha256(json.dumps(value, ensure_ascii=False, sort_keys=True).encode()).hexdigest()[:24]
+
+    def record_learning_candidate(self, *, payload: dict[str, Any], errors: list[str], stage: str = "controller") -> dict[str, Any] | None:
+        """Persist an auditable candidate; publication remains an explicit offline step."""
+        if not errors:
+            return None
+        candidate = {
+            "candidate_id": "audit_exp_" + self._fingerprint({"stage": stage, "errors": errors}),
+            "schema_version": 1,
+            "stage": stage,
+            "scope": {"kind": "semantic_audit", "target": "controller_player_copy"},
+            "experience_text": "；".join(str(error) for error in errors)[:2000],
+            "evidence": {
+                "current_stem": str(payload.get("current_stem", ""))[:1000],
+                "option_ids": [row.get("edge_id") for row in payload.get("options", []) if isinstance(row, dict)],
+            },
+            "created_at": time.time(),
+            "status": "candidate",
+        }
+        if self.experience_path:
+            self.experience_path.parent.mkdir(parents=True, exist_ok=True)
+            records = [item for item in self._load_experiences() if item.get("candidate_id") != candidate["candidate_id"]]
+            records.append(candidate)
+            self.experience_path.write_text(json.dumps({"schema_version": 1, "experiences": records}, ensure_ascii=False, indent=2), encoding="utf-8")
+        return candidate
+
+    def publish_experience(self, candidate_id: str) -> bool:
+        """Publish only an explicitly reviewed candidate; never called by audit()."""
+        records = self._load_experiences()
+        changed = False
+        for item in records:
+            if item.get("candidate_id") == candidate_id and item.get("status") == "candidate":
+                item["status"] = "published"
+                changed = True
+        if changed and self.experience_path:
+            self.experience_path.write_text(json.dumps({"schema_version": 1, "experiences": records}, ensure_ascii=False, indent=2), encoding="utf-8")
+            self._experiences = records
+        return changed
 
     def audit(self, payload: dict[str, Any]) -> list[str]:
         first = self._run({"stage": "semantic_audit", **payload}, payload)
@@ -60,7 +116,9 @@ class SemanticAffordanceAuditor:
             ),
         }
         second = self._run(challenge_payload, payload)
-        return second[0]
+        errors = second[0]
+        self.record_learning_candidate(payload=payload, errors=errors)
+        return errors
 
     def _run(self, request: dict[str, Any], payload: dict[str, Any]) -> tuple[list[str], dict[str, Any] | None]:
         result = self.gateway.generate_json(self.prompt, request)
