@@ -508,7 +508,10 @@ class ControllerAgent:
 
     def _generate_player_copy(self, stage, payload, session_id=None):
         protocol_error = None
-        attempts = 14 if stage in {"opening", "realize_stem", "realize_options"} else 1
+        # Retries are strategy-changing, not blind repetition.  Four attempts
+        # bound worst-case latency while still allowing protocol, premise,
+        # context, and final minimal repairs to recover transient model errors.
+        attempts = 4 if stage in {"opening", "realize_stem", "realize_options"} else 1
         repair_errors: list[str] = []
         previous_candidate: dict[str, Any] | None = None
         for attempt in range(1, attempts + 1):
@@ -519,6 +522,15 @@ class ControllerAgent:
                     "maximum": attempts,
                     "mode": "initial" if attempt == 1 else "targeted_repair",
                 }
+                if attempt >= 3:
+                    # Long histories and full registries are useful for the
+                    # first repair, but slow later retries. Keep only the
+                    # decision-local tail and authoritative visible entities.
+                    request_payload["recent_history"] = list(payload.get("recent_history", []))[-2:]
+                    request_payload["entity_registry"] = {
+                        "entities": list((payload.get("entity_registry") or {}).get("entities", []))[-80:],
+                        "surface_index": (payload.get("entity_registry") or {}).get("surface_index", {}),
+                    }
                 if repair_errors:
                     latest_errors = repair_errors[-1]
                     unsupported_claims = [

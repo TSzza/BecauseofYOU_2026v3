@@ -48,14 +48,14 @@ UI_STATE = {"view": "setup"}
 
 
 def prefetch_current_choices(runtime: dict) -> None:
-    """Expand likely next nodes while the player is reading this round."""
-    round_id = runtime.get("round", {}).get("round_id")
-    if not round_id:
-        return
-    with TREE_LOCK:
-        if round_id in PREFETCHING:
-            return
-        PREFETCHING.add(round_id)
+    """Keep tree expansion lazy: never generate unselected branches.
+
+    The previous implementation launched a full Controller generation for every
+    visible option.  That multiplied model calls while the player was idle and
+    made the tree appear to be generated in one batch.  The selected edge is
+    expanded synchronously by ``/api/choose`` instead.
+    """
+    return
 
     def prepare_option(option: dict, graph: dict, base_tree: dict, session_id: str, total: int) -> None:
         draft_key = (round_id, option.get("edge_id"))

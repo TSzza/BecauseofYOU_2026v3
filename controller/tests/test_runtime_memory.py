@@ -444,7 +444,7 @@ class RuntimeMemoryTests(unittest.TestCase):
                 )
                 self.assertIn("负责照看你的", result["stem"])
                 self.assertEqual(len(gateway.requests), 2)
-                self.assertEqual(gateway.requests[1]["generation_attempt"]["maximum"], 10)
+                self.assertEqual(gateway.requests[1]["generation_attempt"]["maximum"], 4)
             finally:
                 db.close()
 
